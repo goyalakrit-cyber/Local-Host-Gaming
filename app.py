@@ -14,4 +14,4 @@ st.set_page_config(
 html_path = Path(__file__).with_name("index.html")
 html = html_path.read_text(encoding="utf-8")
 
-components.html(html, height=1600, scrolling=True)
+components.html(html, height=1200, scrolling=True)
