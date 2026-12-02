@@ -18,6 +18,31 @@
         --pink: #ff6fa8;
       }
 
+      .tech-panel { display: grid; gap: 12px; }
+      .tech-setting { display: grid; gap: 6px; color: var(--muted); font-size: 10px; }
+      .tech-setting select {
+        width: 100%;
+        height: 38px;
+        padding: 0 10px;
+        border: 1px solid var(--line);
+        border-radius: 9px;
+        color: var(--text);
+        background: #111529;
+      }
+      .tech-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+      .tech-toggle {
+        min-height: 36px;
+        padding: 6px 8px;
+        border: 1px solid var(--line);
+        border-radius: 9px;
+        color: #bfc5dc;
+        background: rgba(255,255,255,.025);
+        font-size: 10px;
+        cursor: pointer;
+      }
+      .tech-toggle[aria-pressed="true"] { border-color: var(--cyan); color: var(--cyan); background: rgba(85,216,208,.08); }
+      .feature-status { min-height: 14px; color: var(--muted); font-size: 9px; }
+
       * { box-sizing: border-box; }
 
       html { overflow-x: hidden; }
@@ -180,6 +205,19 @@
         height: 100%;
       }
 
+      #webglCanvas {
+        position: absolute;
+        z-index: 1;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 180ms ease;
+      }
+
+      #webglCanvas.enabled { opacity: .8; }
+
       .game-header {
         position: absolute;
         z-index: 3;
@@ -264,6 +302,15 @@
         background: var(--cyan);
         font-weight: 900;
       }
+
+      .touch-pad-two { left: auto; right: 68px; }
+      .touch-pad-two [data-player-two="up"] { grid-column: 2; grid-row: 1; }
+      .touch-pad-two [data-player-two="left"] { grid-column: 1; grid-row: 2; }
+      .touch-pad-two [data-player-two-action] { grid-column: 2; grid-row: 2; color: #09101b; border-color: var(--yellow); background: var(--yellow); font-weight: 900; }
+      .touch-pad-two [data-player-two="down"] { grid-column: 2; grid-row: 3; }
+      .touch-pad-two [data-player-two="right"] { grid-column: 3; grid-row: 2; }
+      body.duo-mode .touch-pad-two { display: grid; }
+      body.duo-mode .control-row { top: 14px; right: 14px; bottom: auto; }
 
       .icon-button {
         width: 42px;
@@ -519,6 +566,8 @@
         .agent-log { height: 110px; }
         .game-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
         .touch-pad { display: grid; }
+        body.duo-mode .touch-pad { left: 8px; transform: scale(.84); transform-origin: bottom left; }
+        body.duo-mode .touch-pad-two { right: 8px; transform: scale(.84); transform-origin: bottom right; }
       }
 
       @media (max-width: 520px) {
@@ -530,11 +579,14 @@
         .catalog { padding: 12px; }
         .game-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
         .touch-pad { left: 10px; bottom: 10px; }
+        body.duo-mode .touch-pad { left: 6px; transform: scale(.72); }
+        body.duo-mode .touch-pad-two { right: 6px; transform: scale(.72); }
       }
 
       @media (max-width: 280px) {
         main { padding: 8px; }
         .touch-pad { left: 6px; transform: scale(.72); transform-origin: bottom left; }
+        body.duo-mode .touch-pad-two { top: 100px; right: 6px; bottom: auto; transform: scale(.72); transform-origin: top right; }
         .control-row { top: 68px; right: 8px; bottom: auto; }
       }
     </style>
@@ -573,6 +625,7 @@
         <div class="workspace">
           <section class="game-card" id="gameCard" aria-label="Pulse Run game">
             <canvas id="gameCanvas"></canvas>
+            <canvas id="webglCanvas" aria-hidden="true"></canvas>
             <div class="game-header">
               <div class="score-metrics">
                 <div class="metric">
@@ -608,6 +661,13 @@
               <button type="button" data-move="down" aria-label="Move down">▼</button>
               <button type="button" data-move="right" aria-label="Move right">▶</button>
             </div>
+            <div class="touch-pad touch-pad-two" aria-label="Player two touch controls">
+              <button type="button" data-player-two="up" aria-label="Player two up">▲</button>
+              <button type="button" data-player-two="left" aria-label="Player two left">◀</button>
+              <button type="button" data-player-two-action aria-label="Player two dash">✦</button>
+              <button type="button" data-player-two="down" aria-label="Player two down">▼</button>
+              <button type="button" data-player-two="right" aria-label="Player two right">▶</button>
+            </div>
 
             <div class="control-row">
               <button class="icon-button" id="pauseButton" aria-label="Pause" title="Pause">
@@ -636,6 +696,28 @@
               </div>
             </section>
 
+            <section class="panel tech-panel">
+              <div class="panel-head">
+                <h3>Advanced play</h3>
+                <span class="live-tag" id="renderTag">WebGL ready</span>
+              </div>
+              <label class="tech-setting" for="difficultySelect">Difficulty engine
+                <select id="difficultySelect" aria-label="Difficulty engine">
+                  <option value="adaptive">Adaptive AI</option>
+                  <option value="chill">Chill</option>
+                  <option value="standard">Standard</option>
+                  <option value="expert">Expert</option>
+                </select>
+              </label>
+              <div class="tech-actions">
+                <button class="tech-toggle" id="threeDToggle" type="button" aria-pressed="false">3D effects: off</button>
+                <button class="tech-toggle" id="motionToggle" type="button" aria-pressed="false">Motion: off</button>
+                <button class="tech-toggle" id="hapticsToggle" type="button" aria-pressed="false">Haptics: off</button>
+                <button class="tech-toggle" id="coOpToggle" type="button" aria-pressed="false">Local co-op: off</button>
+              </div>
+              <div class="feature-status" id="featureStatus" aria-live="polite">Offline systems ready</div>
+            </section>
+
             <section class="panel chart-panel">
               <div class="panel-head">
                 <h3>Reaction</h3>
@@ -650,7 +732,7 @@
         <section class="catalog" aria-label="Choose a game">
           <div class="catalog-head">
             <h2>Pick your next game</h2>
-            <span>32 different challenges · works offline</span>
+            <span>32 games · 10 genres · works offline</span>
           </div>
           <div class="game-grid" id="gameGrid"></div>
         </section>
@@ -705,9 +787,18 @@
         { name:"Wall Runner", genre:"Platform", icon:"🦘", kind:"bounce", color:"#b9f227", description:"Bounce between walls and gather every star." },
         { name:"Maze Protocol", genre:"Puzzle", icon:"🐢", kind:"escape", color:"#9b8cff", description:"Find the exit before the roaming spider catches you." }
       ];
+      const mazeWalls = [[0,2],[1,3],[2,0],[2,3],[3,1],[4,1],[5,2],[5,3],[6,2],[7,3],[7,4]];
 
+      const webglCanvas = document.getElementById("webglCanvas");
+      const webglToggle = document.getElementById("threeDToggle");
+      const coOpToggle = document.getElementById("coOpToggle");
+      const motionToggle = document.getElementById("motionToggle");
+      const hapticsToggle = document.getElementById("hapticsToggle");
+      const featureStatus = document.getElementById("featureStatus");
+      const difficultySelect = document.getElementById("difficultySelect");
       let width = 0, height = 0, dpr = 1;
       let running = false, paused = false, agentEnabled = false;
+      let loopGeneration = 0;
       let elapsed = 0, score = 0, lastTime = 0, spawnTimer = 0, coreTimer = 0;
       let obstacles = [], cores = [], particles = [];
       let soundEnabled = true;
@@ -716,8 +807,24 @@
       let mazeX = 0, mazeY = 0, puzzleMoves = 0, sequenceStep = 0, jumpCount = 0;
       let gamePlayerX = 0, gamePlayerY = 0;
       let modeAgentTimer = 0;
+      let adaptiveSkill = .5, motionEnabled = false, hapticsEnabled = false, motionTilt = 0;
+      let duoPlayers = [], duoSpawnTimer = 0, coOpEnabled = false, threeDEnabled = false;
+      let webgl = null, webglProgram = null, webglBuffer = null, webglPosition = null, webglColor = null;
 
       const player = { x: 180, y: 0, r: 14, vy: 0, trail: [] };
+      const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+      function getDifficultyMultiplier() {
+        const mode = difficultySelect.value;
+        if (mode === "chill") return .78;
+        if (mode === "expert") return 1.28;
+        if (mode === "standard") return 1;
+        return .84 + adaptiveSkill * .38;
+      }
+
+      function recordPerformance(success) {
+        adaptiveSkill = clamp(adaptiveSkill * .92 + (success ? .08 : 0), .25, 1);
+      }
+
       const bars = [];
       for (let i = 0; i < 28; i++) bars.push(22 + Math.random() * 70);
       function drawBars() {
@@ -741,14 +848,19 @@
       }
 
       function selectGame(index) {
+        loopGeneration++;
         selectedGame = index;
         const game = gameProfiles[index];
+        document.body.classList.toggle("duo-mode", coOpEnabled);
         running = false;
         paused = false;
         document.getElementById("gameTitle").textContent = game.name;
+        document.getElementById("gameCard").setAttribute("aria-label", `${game.name} game`);
         document.getElementById("gameDescription").textContent = game.description;
         document.getElementById("overlayTitle").textContent = `Ready for ${game.name}?`;
-        document.getElementById("overlayText").textContent = game.description;
+        document.getElementById("overlayText").textContent = coOpEnabled
+          ? "Team up on this device: collect falling gems together."
+          : game.description;
         document.getElementById("startButton").textContent = "Start game";
         systemStatus.textContent = "Game selected";
         renderGameCatalog();
@@ -767,14 +879,155 @@
         canvas.width = width * dpr;
         canvas.height = height * dpr;
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        webglCanvas.width = width * dpr;
+        webglCanvas.height = height * dpr;
+        if (webgl) webgl.viewport(0, 0, webglCanvas.width, webglCanvas.height);
         if (!player.y) player.y = height * 0.5;
       }
+
+      function initWebGL() {
+        try {
+          webgl = webglCanvas.getContext("webgl", { alpha: true, antialias: true, powerPreference: "low-power" });
+        } catch (_) {
+          webgl = null;
+        }
+        if (!webgl) {
+          document.getElementById("renderTag").textContent = "2D fallback";
+          webglToggle.disabled = true;
+          webglToggle.title = "WebGL is unavailable in this browser";
+          return;
+        }
+        const vertex = webgl.createShader(webgl.VERTEX_SHADER);
+        const fragment = webgl.createShader(webgl.FRAGMENT_SHADER);
+        if (!vertex || !fragment) {
+          document.getElementById("renderTag").textContent = "2D fallback";
+          webgl = null;
+          webglToggle.disabled = true;
+          return;
+        }
+        webgl.shaderSource(vertex, `
+          attribute vec3 a_position;
+          attribute vec3 a_color;
+          uniform float u_time;
+          uniform float u_phase;
+          uniform float u_size;
+          uniform vec2 u_center;
+          varying vec3 v_color;
+          void main() {
+            float ax = u_time * 0.58 + u_phase;
+            float ay = u_time * 0.82 + u_phase * 1.7;
+            vec3 p = a_position;
+            p = vec3(p.x, p.y * cos(ax) - p.z * sin(ax), p.y * sin(ax) + p.z * cos(ax));
+            p = vec3(p.x * cos(ay) + p.z * sin(ay), p.y, -p.x * sin(ay) + p.z * cos(ay));
+            float depth = 2.8 + p.z * 0.42;
+            gl_Position = vec4(u_center + p.xy * (u_size * 1.7 / depth), 0.45 + p.z * 0.08, 1.0);
+            v_color = a_color;
+          }
+        `);
+        webgl.compileShader(vertex);
+        webgl.shaderSource(fragment, `
+          precision mediump float;
+          varying vec3 v_color;
+          void main() { gl_FragColor = vec4(v_color, 0.64); }
+        `);
+        webgl.compileShader(fragment);
+        if (!webgl.getShaderParameter(vertex, webgl.COMPILE_STATUS) || !webgl.getShaderParameter(fragment, webgl.COMPILE_STATUS)) {
+          document.getElementById("renderTag").textContent = "2D fallback";
+          webgl.deleteShader(vertex);
+          webgl.deleteShader(fragment);
+          webgl = null;
+          webglToggle.disabled = true;
+          return;
+        }
+        webglProgram = webgl.createProgram();
+        if (!webglProgram) {
+          document.getElementById("renderTag").textContent = "2D fallback";
+          webgl = null;
+          webglToggle.disabled = true;
+          return;
+        }
+        webgl.attachShader(webglProgram, vertex);
+        webgl.attachShader(webglProgram, fragment);
+        webgl.linkProgram(webglProgram);
+        if (!webgl.getProgramParameter(webglProgram, webgl.LINK_STATUS)) {
+          document.getElementById("renderTag").textContent = "2D fallback";
+          webgl.deleteProgram(webglProgram);
+          webglProgram = null;
+          webgl = null;
+          webglToggle.disabled = true;
+          return;
+        }
+        const faces = [
+          [[-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1],[.22,.92,.88]],
+          [[1,-1,-1],[-1,-1,-1],[-1,1,-1],[1,1,-1],[.61,.48,1]],
+          [[-1,1,1],[1,1,1],[1,1,-1],[-1,1,-1],[1,.77,.32]],
+          [[-1,-1,-1],[1,-1,-1],[1,-1,1],[-1,-1,1],[.34,.78,.62]],
+          [[1,-1,1],[1,-1,-1],[1,1,-1],[1,1,1],[1,.43,.66]],
+          [[-1,-1,-1],[-1,-1,1],[-1,1,1],[-1,1,-1],[.46,.65,1]]
+        ];
+        const vertices = [];
+        faces.forEach(([a,b,c,d,color]) => {
+          [a,b,c,a,c,d].forEach(point => vertices.push(...point, ...color));
+        });
+        webglBuffer = webgl.createBuffer();
+        if (!webglBuffer) {
+          document.getElementById("renderTag").textContent = "2D fallback";
+          webgl = null;
+          webglToggle.disabled = true;
+          return;
+        }
+        webgl.bindBuffer(webgl.ARRAY_BUFFER, webglBuffer);
+        webgl.bufferData(webgl.ARRAY_BUFFER, new Float32Array(vertices), webgl.STATIC_DRAW);
+        webglPosition = webgl.getAttribLocation(webglProgram, "a_position");
+        webglColor = webgl.getAttribLocation(webglProgram, "a_color");
+        webgl.enable(webgl.BLEND);
+        webgl.blendFunc(webgl.SRC_ALPHA, webgl.ONE_MINUS_SRC_ALPHA);
+        webgl.enable(webgl.DEPTH_TEST);
+        document.getElementById("renderTag").textContent = "WebGL active";
+        resize();
+      }
+
+      function renderWebGL(now) {
+        if (!webgl || !webglProgram) return;
+        webgl.clearColor(0, 0, 0, 0);
+        webgl.clear(webgl.COLOR_BUFFER_BIT | webgl.DEPTH_BUFFER_BIT);
+        if (!threeDEnabled) return;
+        webgl.useProgram(webglProgram);
+        webgl.bindBuffer(webgl.ARRAY_BUFFER, webglBuffer);
+        webgl.enableVertexAttribArray(webglPosition);
+        webgl.enableVertexAttribArray(webglColor);
+        webgl.vertexAttribPointer(webglPosition, 3, webgl.FLOAT, false, 24, 0);
+        webgl.vertexAttribPointer(webglColor, 3, webgl.FLOAT, false, 24, 12);
+        webgl.uniform1f(webgl.getUniformLocation(webglProgram, "u_time"), now * .001);
+        const center = webgl.getUniformLocation(webglProgram, "u_center");
+        const size = webgl.getUniformLocation(webglProgram, "u_size");
+        const phase = webgl.getUniformLocation(webglProgram, "u_phase");
+        const kind = coOpEnabled ? "duo" : gameProfiles[selectedGame].kind;
+        const actors = kind === "flyer"
+          ? [{ x: player.x, y: player.y, size: .17 }]
+          : kind === "duo"
+            ? [...duoPlayers.map(actor => ({ x: actor.x, y: actor.y, size: .17 })), ...gameObjects.slice(0, 5).map(gem => ({ x: gem.x, y: gem.y, size: .1 }))]
+            : [{ x: gamePlayerX || width * .5, y: gamePlayerY || height * .72, size: .16 },
+              ...gameObjects.slice(0, 3).filter(item => Number.isFinite(item.x) && Number.isFinite(item.y)).map(item => ({ x: item.x, y: item.y, size: .11 }))];
+        actors.forEach((actor, index) => {
+          webgl.uniform2f(center, actor.x / width * 2 - 1, 1 - actor.y / height * 2);
+          webgl.uniform1f(size, actor.size);
+          webgl.uniform1f(phase, index * 1.7);
+          webgl.drawArrays(webgl.TRIANGLES, 0, 36);
+        });
+      }
+
+      initWebGL();
       window.addEventListener("resize", resize);
       resize();
 
       function jump() {
         if (!running || paused) return;
         const kind = gameProfiles[selectedGame].kind;
+        if (coOpEnabled) {
+          dashDuoPlayer(0);
+          return;
+        }
         if (kind === "shooter" || kind === "defense" || kind === "comet") {
           projectiles.push({ x: gamePlayerX, y: gamePlayerY - 18, vy: -420 });
           playTone(480, 0.035);
@@ -803,16 +1056,19 @@
         const beat = gameClock % 1;
         const accuracy = Math.min(beat, 1 - beat);
         if (accuracy < 0.19) {
+          recordPerformance(true);
           beatHits++;
           combo++;
           score += 15 + Math.min(combo, 8) * 2;
           playTone(760 + Math.min(combo, 8) * 30, 0.06);
           addParticles(gamePlayerX, gamePlayerY, gameProfiles[selectedGame].color, 8);
+          vibrate(12);
           if (gameProfiles[selectedGame].kind === "sequence" && beatHits % 4 === 0) {
             sequenceStep++;
             document.getElementById("overlayText").textContent = `Sequence ${sequenceStep} cleared! Keep the rhythm going.`;
           }
         } else {
+          recordPerformance(false);
           combo = 0;
           playTone(180, 0.04);
         }
@@ -884,13 +1140,29 @@
       }
 
       function moveInMaze(dx, dy) {
-        const walls = [[0,2],[1,3],[2,0],[2,3],[3,1],[4,1],[5,2],[5,3],[6,2],[7,3],[7,4]];
         const nextX = Math.max(0, Math.min(7, mazeX + dx));
         const nextY = Math.max(0, Math.min(5, mazeY + dy));
-        if (!walls.some(([x, y]) => x === nextX && y === nextY)) {
+        if (!mazeWalls.some(([x, y]) => x === nextX && y === nextY)) {
           mazeX = nextX;
           mazeY = nextY;
         }
+      }
+
+      function findMazeStep() {
+        const directions = [[1,0,"right"],[0,1,"down"],[-1,0,"left"],[0,-1,"up"]];
+        const queue = [{ x: mazeX, y: mazeY, first: null }];
+        const visited = new Set([`${mazeX},${mazeY}`]);
+        for (let cursor = 0; cursor < queue.length; cursor++) {
+          const node = queue[cursor];
+          if (node.x === 7 && node.y === 5) return node.first;
+          directions.forEach(([dx,dy,name]) => {
+            const x = node.x + dx, y = node.y + dy, key = `${x},${y}`;
+            if (x < 0 || x > 7 || y < 0 || y > 5 || visited.has(key) || mazeWalls.some(([wx,wy]) => wx === x && wy === y)) return;
+            visited.add(key);
+            queue.push({ x, y, first: node.first || name });
+          });
+        }
+        return null;
       }
 
       function moveGame(direction) {
@@ -898,7 +1170,9 @@
         const kind = gameProfiles[selectedGame].kind;
         const dx = direction === "left" ? -1 : direction === "right" ? 1 : 0;
         const dy = direction === "up" ? -1 : direction === "down" ? 1 : 0;
-        if (kind === "flyer" || kind === "jumper" || kind === "cloud" || kind === "bounce" || kind === "climber") {
+        if (coOpEnabled) {
+          moveDuoPlayer(0, dx, dy);
+        } else if (kind === "flyer" || kind === "jumper" || kind === "cloud" || kind === "bounce" || kind === "climber") {
           if (direction === "up") jump();
           else gamePlayerX += dx * 28;
         } else if (["maze", "flag", "signal", "escape", "path"].includes(kind)) {
@@ -909,6 +1183,66 @@
           gamePlayerX += dx * 28;
           gamePlayerY += dy * 28;
         }
+      }
+
+      function moveDuoPlayer(index, dx, dy) {
+        const actor = duoPlayers[index];
+        if (!actor) return;
+        if (dx || dy) {
+          actor.dx = dx;
+          actor.dy = dy;
+          const step = 28 / getDifficultyMultiplier();
+          actor.x = clamp(actor.x + dx * step, 26, width - 26);
+          actor.y = clamp(actor.y + dy * step, 70, height - 34);
+        }
+      }
+
+      function dashDuoPlayer(index) {
+        const actor = duoPlayers[index];
+        if (actor && actor.dashTime <= 0) actor.dashTime = .22;
+      }
+
+      function vibrate(pattern) {
+        if (hapticsEnabled && navigator.vibrate) navigator.vibrate(pattern);
+      }
+
+      async function toggleMotionControls() {
+        if (motionEnabled) {
+          window.removeEventListener("deviceorientation", onDeviceOrientation);
+          motionEnabled = false;
+          motionTilt = 0;
+          motionToggle.textContent = "Motion: off";
+          motionToggle.setAttribute("aria-pressed", "false");
+          featureStatus.textContent = "Motion controls off";
+          return;
+        }
+        if (!("DeviceOrientationEvent" in window)) {
+          featureStatus.textContent = "Motion sensors are unavailable on this device";
+          return;
+        }
+        const Orientation = window.DeviceOrientationEvent;
+        if (typeof Orientation.requestPermission === "function") {
+          let permission;
+          try {
+            permission = await Orientation.requestPermission();
+          } catch (error) {
+            featureStatus.textContent = `Motion permission failed: ${error.message}`;
+            return;
+          }
+          if (permission !== "granted") {
+            featureStatus.textContent = "Motion permission was not granted";
+            return;
+          }
+        }
+        window.addEventListener("deviceorientation", onDeviceOrientation);
+        motionEnabled = true;
+        motionToggle.textContent = "Motion: on";
+        motionToggle.setAttribute("aria-pressed", "true");
+        featureStatus.textContent = "Tilt to steer; touch and keyboard still work";
+      }
+
+      function onDeviceOrientation(event) {
+        if (Number.isFinite(event.gamma)) motionTilt = clamp(event.gamma / 28, -1, 1);
       }
 
       function playTone(frequency, duration) {
@@ -928,8 +1262,18 @@
 
       function addParticles(x, y, color, count) {
         for (let i = 0; i < count; i++) {
-          particles.push({ x, y, vx: -30 - Math.random()*100, vy: (Math.random()-0.5)*120, life: 1, color });
+          const angle = Math.random() * Math.PI * 2;
+          const speed = 35 + Math.random() * 150;
+          particles.push({
+            x, y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed,
+            life: .65 + Math.random() * .55,
+            size: 2 + Math.random() * 3,
+            color
+          });
         }
+        if (particles.length > 180) particles.splice(0, particles.length - 180);
       }
 
       function addLog(message, highlight = false) {
@@ -951,7 +1295,13 @@
         beatHits = 0; combo = 0; mazeX = 0; mazeY = 0; puzzleMoves = 0; sequenceStep = 0; jumpCount = 0;
         modeAgentTimer = 0;
         gamePlayerX = width * 0.5; gamePlayerY = height * 0.72;
-        const kind = gameProfiles[selectedGame].kind;
+        const kind = coOpEnabled ? "duo" : gameProfiles[selectedGame].kind;
+        document.body.classList.toggle("duo-mode", coOpEnabled);
+        duoPlayers = coOpEnabled ? [
+          { x: width * .3, y: height * .58, dx: 0, dy: -1, dashTime: 0, color: "#55d8d0", collected: 0 },
+          { x: width * .7, y: height * .58, dx: 0, dy: -1, dashTime: 0, color: "#ffcf66", collected: 0 }
+        ] : [];
+        duoSpawnTimer = 0;
         if (["catcher", "chase", "dodge", "stealth", "laser"].includes(kind)) {
           gamePlayerY = height * 0.78;
           gameObjects.push({ x: width * 0.5, y: height * 0.25, kind: "target", phase: 0 });
@@ -970,16 +1320,23 @@
         }
         overlay.classList.add("hidden");
         systemStatus.textContent = `${gameProfiles[selectedGame].name} active`;
+        featureStatus.textContent = coOpEnabled ? "Player 1: arrows + Space · Player 2: WASD + F" : "Offline systems ready";
         addLog(`${gameProfiles[selectedGame].name} started`, true);
         lastTime = performance.now();
-        requestAnimationFrame(loop);
+        const generation = ++loopGeneration;
+        requestAnimationFrame(now => loop(now, generation));
       }
 
       function endGame() {
+        if (!running) return;
         running = false;
+        loopGeneration++;
+        recordPerformance(coOpEnabled && score >= 300);
         systemStatus.textContent = "System ready";
         document.getElementById("overlayTitle").textContent = `${gameProfiles[selectedGame].name} complete`;
-        document.getElementById("overlayText").textContent = `Score ${score} · survived ${elapsed.toFixed(1)} seconds`;
+        document.getElementById("overlayText").textContent = coOpEnabled
+          ? `Team score ${Math.floor(score)} · P1 ${duoPlayers[0]?.collected || 0} gems · P2 ${duoPlayers[1]?.collected || 0} gems`
+          : `Score ${Math.floor(score)} · survived ${elapsed.toFixed(1)} seconds`;
         startButton.textContent = "Try again";
         overlay.classList.remove("hidden");
       }
@@ -987,15 +1344,17 @@
       function togglePause() {
         if (!running) return;
         paused = !paused;
+        const generation = ++loopGeneration;
         overlay.classList.toggle("hidden", !paused);
         if (paused) {
           document.getElementById("overlayTitle").textContent = "Run paused";
           document.getElementById("overlayText").textContent = "The world is holding steady.";
           startButton.textContent = "Resume";
+          draw();
         } else {
           startButton.textContent = "Start run";
           lastTime = performance.now();
-          requestAnimationFrame(loop);
+          requestAnimationFrame(now => loop(now, generation));
         }
       }
 
@@ -1004,6 +1363,45 @@
         else startGame();
       });
       pauseButton.addEventListener("click", togglePause);
+
+      difficultySelect.addEventListener("change", () => {
+        featureStatus.textContent = `${difficultySelect.options[difficultySelect.selectedIndex].text} selected`;
+      });
+      webglToggle.addEventListener("click", () => {
+        if (!webgl) return;
+        threeDEnabled = !threeDEnabled;
+        webglCanvas.classList.toggle("enabled", threeDEnabled);
+        webglToggle.textContent = `3D effects: ${threeDEnabled ? "on" : "off"}`;
+        webglToggle.setAttribute("aria-pressed", String(threeDEnabled));
+        draw();
+      });
+      coOpToggle.addEventListener("click", () => {
+        if (running) {
+          featureStatus.textContent = "Finish or pause this run before changing co-op mode";
+          return;
+        }
+        coOpEnabled = !coOpEnabled;
+        document.body.classList.toggle("duo-mode", coOpEnabled);
+        coOpToggle.textContent = `Local co-op: ${coOpEnabled ? "on" : "off"}`;
+        coOpToggle.setAttribute("aria-pressed", String(coOpEnabled));
+        const game = gameProfiles[selectedGame];
+        document.getElementById("overlayText").textContent = coOpEnabled
+          ? "Team up on this device: collect falling gems together."
+          : game.description;
+        featureStatus.textContent = coOpEnabled
+          ? "Ready: P1 arrows + Space · P2 WASD + F"
+          : "Local co-op off";
+      });
+      motionToggle.addEventListener("click", toggleMotionControls);
+      hapticsToggle.addEventListener("click", () => {
+        hapticsEnabled = !hapticsEnabled;
+        hapticsToggle.textContent = `Haptics: ${hapticsEnabled ? "on" : "off"}`;
+        hapticsToggle.setAttribute("aria-pressed", String(hapticsEnabled));
+        featureStatus.textContent = hapticsEnabled && !navigator.vibrate
+          ? "Vibration is unsupported on this device"
+          : `Haptics ${hapticsEnabled ? "on" : "off"}`;
+        if (hapticsEnabled) vibrate(12);
+      });
 
       canvas.addEventListener("pointerdown", jump);
       document.querySelectorAll("[data-move]").forEach(button => {
@@ -1017,6 +1415,18 @@
         if (!running) startGame();
         else jump();
       });
+      document.querySelectorAll("[data-player-two]").forEach(button => {
+        button.addEventListener("pointerdown", event => {
+          event.preventDefault();
+          const direction = button.dataset.playerTwo;
+          moveDuoPlayer(1, direction === "left" ? -1 : direction === "right" ? 1 : 0,
+            direction === "up" ? -1 : direction === "down" ? 1 : 0);
+        });
+      });
+      document.querySelector("[data-player-two-action]").addEventListener("pointerdown", event => {
+        event.preventDefault();
+        dashDuoPlayer(1);
+      });
       window.addEventListener("keydown", event => {
         if (event.code === "Space") {
           event.preventDefault();
@@ -1026,6 +1436,17 @@
         if (["ArrowUp", "ArrowLeft", "ArrowRight", "ArrowDown"].includes(event.code)) {
           event.preventDefault();
           moveGame(event.code.slice(5).toLowerCase());
+        }
+        if (coOpEnabled) {
+          const directions = { KeyW:[0,-1], KeyA:[-1,0], KeyS:[0,1], KeyD:[1,0] };
+          if (directions[event.code]) {
+            event.preventDefault();
+            moveDuoPlayer(1, directions[event.code][0], directions[event.code][1]);
+          }
+          if (event.code === "KeyF") {
+            event.preventDefault();
+            dashDuoPlayer(1);
+          }
         }
         if (event.code === "KeyP") togglePause();
       });
@@ -1044,13 +1465,66 @@
       });
 
       function spawnObstacle() {
-        const gap = Math.max(125, 205 - elapsed * 1.15);
+        const difficulty = getDifficultyMultiplier();
+        const gap = Math.max(108, (205 - elapsed * 1.15) / difficulty);
         const topHeight = 70 + Math.random() * (height - gap - 140);
         obstacles.push({ x: width + 30, top: topHeight, gap, w: 44, passed: false });
       }
 
       function spawnCore() {
         cores.push({ x: width + 20, y: 90 + Math.random() * (height - 180), r: 8, phase: Math.random()*6 });
+      }
+
+      function updateDuo(dt) {
+        gameClock += dt;
+        elapsed += dt;
+        duoSpawnTimer -= dt;
+        if (duoSpawnTimer <= 0) {
+          gameObjects.push({
+            x: 32 + Math.random() * Math.max(1, width - 64),
+            y: -18,
+            speed: 72 + Math.random() * 38,
+            phase: Math.random() * Math.PI * 2,
+            kind: "gem"
+          });
+          duoSpawnTimer = Math.max(.38, .82 / getDifficultyMultiplier());
+        }
+        duoPlayers.forEach(actor => {
+          if (actor.dashTime > 0) {
+            const dashStep = 340 * dt;
+            actor.x = clamp(actor.x + actor.dx * dashStep, 26, width - 26);
+            actor.y = clamp(actor.y + actor.dy * dashStep, 70, height - 34);
+            actor.dashTime -= dt;
+          }
+        });
+        gameObjects.forEach(gem => {
+          gem.y += gem.speed * dt;
+          gem.phase += dt * 3;
+        });
+        gameObjects = gameObjects.filter(gem => {
+          const collector = duoPlayers.find(actor => Math.hypot(gem.x - actor.x, gem.y - actor.y) < 27);
+          if (collector) {
+            collector.collected++;
+            score += 10;
+            recordPerformance(true);
+            addParticles(gem.x, gem.y, collector.color, 14);
+            playTone(680 + collector.collected % 5 * 55, .05);
+            vibrate(18);
+            if (Math.floor(score) % 50 === 0) addLog("Team combo: gems secured", true);
+            return false;
+          }
+          return gem.y < height + 24;
+        });
+        particles.forEach(p => {
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.vy += 36 * dt;
+          p.life -= dt * 1.8;
+        });
+        particles = particles.filter(p => p.life > 0);
+        scoreValue.textContent = String(Math.floor(score)).padStart(3, "0");
+        timeValue.textContent = elapsed.toFixed(1) + "s";
+        if (elapsed >= 45 || score >= 300) endGame();
       }
 
       function updateMode(dt) {
@@ -1064,23 +1538,43 @@
             const target = gameObjects[0];
             gamePlayerX += Math.sign(target.x - gamePlayerX) * Math.min(42, Math.abs(target.x - gamePlayerX));
           } else if (kind === "shooter" || kind === "defense" || kind === "orbit" || kind === "comet" || kind === "blocker") {
-            projectiles.push({ x: gamePlayerX, y: height - 90, vy: -420 });
-          } else if (kind === "lanes" || kind === "slalom") {
-            const hazard = gameObjects.find(item => item.y > height - 190 && item.y < height - 50);
-            if (hazard && hazard.x === playerLane) playerLane = (playerLane + 1) % 3;
+            const target = gameObjects[0];
+            if (target) {
+              const travelTime = Math.max(0, (height - 90 - target.y) / 420);
+              const aimX = clamp(target.x + Math.cos(target.phase * 1.2) * width * .34 * travelTime, 22, width - 22);
+              gamePlayerX += clamp(aimX - gamePlayerX, -80, 80) * .65;
+              projectiles.push({ x: aimX, y: height - 90, vy: -420 });
+            }
+          } else if (kind === "lanes" || kind === "slalom" || kind === "drift") {
+            const threats = gameObjects.filter(item => item.y > height - 230 && item.y < height - 35);
+            const danger = [0,1,2].map(lane => threats.filter(item => item.x === lane).length);
+            const safestLane = danger.indexOf(Math.min(...danger));
+            if (danger[playerLane] > 0) playerLane = safestLane;
           } else if (kind === "jumper" || kind === "cloud" || kind === "bounce" || kind === "climber") {
-            if (kind === "jumper" || kind === "cloud" || kind === "bounce") player.vy = -320;
+            if (kind === "jumper" || kind === "cloud" || kind === "bounce") {
+              const nextPlatform = gameObjects.filter(item => item.y < gamePlayerY + 10).sort((a,b) => b.y - a.y)[0];
+              if (nextPlatform) gamePlayerX += clamp(nextPlatform.x - gamePlayerX, -85, 85);
+              if (gamePlayerY > height - 65 || player.vy === 0) player.vy = -320;
+            }
             else gamePlayerY -= 20;
           } else if (kind === "rhythm" || kind === "sequence" || kind === "dance" || kind === "volley" || kind === "spike") {
             if (gameClock % 1 < 0.12) hitBeat();
           } else if (kind === "kick" || kind === "fighter" || kind === "blocker" || kind === "lock" || kind === "slider" || kind === "memory" || kind === "vault" || kind === "path") {
             performModeAction();
-          } else if (["maze", "flag", "signal", "escape"].includes(kind) && mazeX < 7) {
-            moveInMaze(1, 0);
+          } else if (["maze", "flag", "signal", "escape"].includes(kind)) {
+            const step = findMazeStep();
+            if (step) moveGame(step);
           } else if (kind === "dodge" || kind === "stealth" || kind === "laser") {
             gamePlayerX += gamePlayerX < width * .5 ? 24 : -24;
           }
           modeAgentTimer = kind === "rhythm" || kind === "sequence" || kind === "dance" ? 0.2 : 0.45;
+        }
+        if (motionEnabled && motionTilt) {
+          if (kind === "flyer") player.vy += motionTilt * 500 * dt;
+          else if (kind === "lanes" || kind === "slalom" || kind === "drift") {
+            if (motionTilt > .55) playerLane = Math.min(2, playerLane + 1);
+            else if (motionTilt < -.55) playerLane = Math.max(0, playerLane - 1);
+          } else gamePlayerX += motionTilt * 220 * dt;
         }
         gamePlayerX = Math.max(22, Math.min(width - 22, gamePlayerX));
         gamePlayerY = Math.max(60, Math.min(height - 35, gamePlayerY));
@@ -1206,13 +1700,17 @@
         } else if (kind === "slider" || kind === "lock" || kind === "memory" || kind === "vault") {
           gameObjects.forEach((tile, index) => { tile.phase = index === sequenceStep ? 1 : 0; });
         }
-        particles.forEach(p => { p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt * 1.8; });
+        particles.forEach(p => { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 36 * dt; p.life -= dt * 1.8; });
         particles = particles.filter(p => p.life > 0);
         scoreValue.textContent = String(Math.floor(score)).padStart(3, "0");
         timeValue.textContent = elapsed.toFixed(1) + "s";
       }
 
       function update(dt) {
+        if (coOpEnabled) {
+          updateDuo(dt);
+          return;
+        }
         if (gameProfiles[selectedGame].kind !== "flyer") {
           updateMode(dt);
           return;
@@ -1221,6 +1719,7 @@
         score += dt * (8 + elapsed * 0.04);
         const speed = 170 + Math.min(180, elapsed * 5);
 
+        if (motionEnabled && motionTilt) player.vy += motionTilt * 680 * dt;
         player.vy += 720 * dt;
         player.y += player.vy * dt;
         player.trail.unshift({ x: player.x, y: player.y });
@@ -1232,9 +1731,11 @@
             .sort((a, b) => a.x - b.x)[0];
           if (nearest) {
             const gapCenter = nearest.top + nearest.gap / 2;
-            const inDanger = nearest.x < player.x + 150 && nearest.x + nearest.w > player.x - 25;
-            if (inDanger && player.y > gapCenter + 18) player.vy = Math.min(player.vy, -210);
-            if (inDanger && player.y < gapCenter - 18) player.vy = Math.max(player.vy, 210);
+            const lookahead = nearest.x - player.x;
+            if (lookahead < Math.max(180, speed * .55) && lookahead > -nearest.w) {
+              const correction = clamp((gapCenter - player.y) * 2.4 - player.vy * .7, -320, 320);
+              player.vy = clamp(player.vy + correction * dt * 5, -340, 340);
+            }
           } else if (player.y > height * 0.72) {
             player.vy = -260;
           }
@@ -1246,7 +1747,7 @@
         spawnTimer -= dt;
         if (spawnTimer <= 0) {
           spawnObstacle();
-          spawnTimer = Math.max(0.78, 1.45 - elapsed * 0.012);
+          spawnTimer = Math.max(0.68, (1.45 - elapsed * 0.012) / getDifficultyMultiplier());
         }
         coreTimer -= dt;
         if (coreTimer <= 0) {
@@ -1259,6 +1760,7 @@
           if (!o.passed && o.x + o.w < player.x) {
             o.passed = true;
             score += 25;
+            recordPerformance(true);
             playTone(520, 0.04);
           }
         });
@@ -1277,15 +1779,17 @@
           const dx = c.x - player.x, dy = c.y - player.y;
           if (Math.hypot(dx, dy) < c.r + player.r) {
             score += 50;
+            recordPerformance(true);
             addParticles(c.x, c.y, "#ffcf66", 10);
             playTone(760, 0.06);
+            vibrate(24);
             return false;
           }
           return true;
         });
 
         particles.forEach(p => {
-          p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt * 1.8;
+          p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 36 * dt; p.life -= dt * 1.8;
         });
         particles = particles.filter(p => p.life > 0);
 
@@ -1307,7 +1811,7 @@
 
       function drawMode() {
         const game = gameProfiles[selectedGame];
-        const kind = game.kind;
+        const kind = coOpEnabled ? "duo" : game.kind;
         const bg = ctx.createLinearGradient(0, 0, width, height);
         bg.addColorStop(0, "#171b36");
         bg.addColorStop(1, "#090b18");
@@ -1332,10 +1836,34 @@
         ctx.font = "10px system-ui";
         const mobile = window.matchMedia("(max-width: 760px)").matches;
         ctx.textAlign = "center";
-        ctx.fillText(mobile ? "Tap ✦ · arrows move" : "Arrows move · Space or tap to act", width * .5, height - (mobile ? 158 : 18), width - 24);
+        ctx.fillText(kind === "duo" ? (mobile ? "P1: left pad · P2: right pad" : "P1: arrows + Space · P2: WASD + F") : (mobile ? "Tap ✦ · arrows move" : "Arrows move · Space or tap to act"), width * .5, height - (mobile ? 158 : 18), width - 24);
         ctx.textAlign = "left";
 
-        if (kind === "lanes" || kind === "slalom" || kind === "drift") {
+        if (kind === "duo") {
+          gameObjects.forEach(gem => {
+            const pulse = 1 + Math.sin(gem.phase) * .14;
+            ctx.save();
+            ctx.shadowColor = "#b9f227";
+            ctx.shadowBlur = 18;
+            drawEmoji("💎", gem.x, gem.y, 27 * pulse);
+            ctx.restore();
+          });
+          duoPlayers.forEach((actor, index) => {
+            ctx.save();
+            ctx.shadowColor = actor.color;
+            ctx.shadowBlur = actor.dashTime > 0 ? 28 : 14;
+            ctx.fillStyle = actor.color;
+            ctx.beginPath();
+            ctx.arc(actor.x, actor.y, actor.dashTime > 0 ? 19 : 15, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+            drawEmoji(index === 0 ? "🔹" : "🟡", actor.x, actor.y, 19);
+            ctx.fillStyle = "#fff";
+            ctx.font = "10px system-ui";
+            ctx.textAlign = "center";
+            ctx.fillText(`P${index + 1} ${actor.collected}`, actor.x, actor.y + 29);
+          });
+        } else if (kind === "lanes" || kind === "slalom" || kind === "drift") {
           ctx.fillStyle = "#25213d";
           ctx.fillRect(width * .16, 45, width * .68, height - 90);
           ctx.strokeStyle = "#ffe89a77";
@@ -1366,8 +1894,7 @@
           drawEmoji(game.icon, gamePlayerX || width * .5, gamePlayerY || height * .78, 34);
         } else if (["maze", "flag", "signal", "escape", "path"].includes(kind)) {
           const cols = 8, rows = 6, cellW = (width - 48) / cols, cellH = (height - 110) / rows;
-          const walls = [[0,2],[1,3],[2,0],[2,3],[3,1],[4,1],[5,2],[5,3],[6,2],[7,3],[7,4]];
-          walls.forEach(([x, y]) => {
+          mazeWalls.forEach(([x, y]) => {
             ctx.fillStyle = `${game.color}66`;
             ctx.fillRect(24 + x * cellW + 4, 58 + y * cellH + 4, cellW - 8, cellH - 8);
           });
@@ -1409,9 +1936,12 @@
           drawEmoji("🥅", width * .5, height * .2, 44);
         }
         particles.forEach(p => {
-          ctx.globalAlpha = Math.max(0, p.life);
+          ctx.globalAlpha = Math.min(1, Math.max(0, p.life));
           ctx.fillStyle = p.color;
-          ctx.beginPath(); ctx.arc(p.x, p.y, 3, 0, Math.PI * 2); ctx.fill();
+          ctx.shadowColor = p.color;
+          ctx.shadowBlur = 12;
+          ctx.beginPath(); ctx.arc(p.x, p.y, p.size || 3, 0, Math.PI * 2); ctx.fill();
+          ctx.shadowBlur = 0;
           ctx.globalAlpha = 1;
         });
       }
@@ -1426,8 +1956,9 @@
       }
 
       function draw() {
-        if (gameProfiles[selectedGame].kind !== "flyer") {
+        if (coOpEnabled || gameProfiles[selectedGame].kind !== "flyer") {
           drawMode();
+          renderWebGL(performance.now());
           return;
         }
         ctx.clearRect(0, 0, width, height);
@@ -1496,22 +2027,27 @@
         });
 
         particles.forEach(p => {
-          ctx.globalAlpha = p.life;
+          ctx.globalAlpha = Math.min(1, Math.max(0, p.life));
           ctx.fillStyle = p.color;
+          ctx.shadowColor = p.color;
+          ctx.shadowBlur = 14;
           ctx.beginPath();
-          ctx.arc(p.x, p.y, 2.5, 0, Math.PI * 2);
+          ctx.arc(p.x, p.y, p.size || 2.5, 0, Math.PI * 2);
           ctx.fill();
+          ctx.shadowBlur = 0;
           ctx.globalAlpha = 1;
         });
+        renderWebGL(performance.now());
       }
 
-      function loop(now) {
+      function loop(now, generation) {
+        if (generation !== loopGeneration) return;
         if (!running || paused) { draw(); return; }
         const dt = Math.min((now - lastTime) / 1000, 0.032);
         lastTime = now;
-        update(dt);
+        update(dt * getDifficultyMultiplier());
         draw();
-        if (running) requestAnimationFrame(loop);
+        if (running) requestAnimationFrame(next => loop(next, generation));
       }
 
       latencyLabel.textContent = "32 ms";
